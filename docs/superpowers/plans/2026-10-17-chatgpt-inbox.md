@@ -148,7 +148,7 @@
   - `test_malformed_goes_to_inbox_only`（5）：99 には入り、03 は変わらず、malformed に入る、台帳は `形が違う`
   - `test_duplicate_content`（6）：中身が同じで名前の違う2つ目 → duplicates、`取り込み済み/` へ、ノートは1つ
   - `test_resume_after_crash`（7）：先に `write_inbox_note` と `append_decisions` だけ済ませた状態から run → ノートも 03 の行も増えない、台帳に1件
-  - `test_gdoc_left_alone`（9）：`x.gdoc` は unreadable に入り、動かない
+  - `test_gdoc_left_alone`（9）：`x.gdoc` は unreadable に入り、動かない。`.x.md` と `~$x.md` はどの一覧にも入らず、動かない
   - `test_missing_drop_folder`（10）：受け取りフォルダが無い → `ok=False`、errors に `受け取りフォルダが見つかりません`、保管庫は変わらない、`import.log` に NG の1行
   - `test_changed_after_import`（13）：同じ番号（`xattr -w` で付ける）で中身を変えたメモを、もう一度受け取りフォルダの一番上に置く → `_2` のノート、03 には新しい文だけ足す
   - `test_too_large_held`：200KB を超える → `要確認/`、理由 `"大きすぎる"`
