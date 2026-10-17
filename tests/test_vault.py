@@ -104,6 +104,13 @@ class AppendDecisionsTest(unittest.TestCase):
         self.assertEqual(append_decisions(self.file, [a, b]), 1)
         self.assertEqual(self.file.read_text(encoding="utf-8"), f"# 決まったこと\n{a}\n{b}\n")
 
+    def test_same_decision_other_date_not_added(self):
+        # 日時の無いメモをやり直した日が変わっても、同じメモの同じ決まりは足さない
+        self.file.write_text("# 決まったこと\n", encoding="utf-8")
+        append_decisions(self.file, [decision_line("A", "2026-10-17", None, None, "ChatGPT_x")])
+        self.assertEqual(append_decisions(self.file, [decision_line("A", "2026-10-18", None, None, "ChatGPT_x")]), 0)
+        self.assertEqual(append_decisions(self.file, [decision_line("A", "2026-10-18", None, None, "ChatGPT_y")]), 1)
+
     def test_marker_not_confused_by_brackets(self):
         self.file.write_text("# 決まったこと\n", encoding="utf-8")
         line = decision_line("[[別のノート]] と ChatGPT_y の話", "2026-10-17", None, None, "ChatGPT_x")

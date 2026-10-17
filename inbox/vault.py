@@ -12,6 +12,7 @@ from pathlib import Path
 NOTE_PREFIX = "ChatGPT_"
 HEADER_START = "> ChatGPT から自動で取り込んだメモ"
 NO_COMPANY = {"", "個人", "なし"}
+AUTO_TAG = "（ChatGPT から自動）："
 
 
 def note_stem(source_name: str) -> str:
@@ -82,7 +83,7 @@ def decision_line(decision: str, date: str, chat: str | None, company: str | Non
     """03_決まったこと に足す1行。"""
     source = f"ChatGPT の会話「{chat}」" if chat else "ChatGPT"
     work = "" if (company or "") in NO_COMPANY else f"・{company}の仕事"
-    return f"- {date}（ChatGPT から自動）：{decision}（まさしさん。{source}{work}。{marker(stem)}）"
+    return f"- {date}{AUTO_TAG}{decision}（まさしさん。{source}{work}。{marker(stem)}）"
 
 
 def marker(stem: str) -> str:
@@ -90,12 +91,21 @@ def marker(stem: str) -> str:
     return f"元のメモ：[[{stem}]]"
 
 
+def _identity(line: str) -> str:
+    """同じ決まりかどうかを見る部分：日付を除いた「決まりの文＋元のメモの印」（やり直した日が違っても同じとみなす）。"""
+    return line.split(AUTO_TAG, 1)[1] if AUTO_TAG in line else line
+
+
 def append_decisions(decisions_file: Path, lines: list[str]) -> int:
     """03_決まったこと の最後に行を足し、足した行数を返す。
-    同じ行がもうある行は足さない（途中で止まったあとにやり直しても、残りの行だけが足される）。"""
+    同じ決まり（日付を除いて同じ行）がもうあれば足さない（途中で止まったあとにやり直しても、残りの行だけが足される）。"""
     text = decisions_file.read_text(encoding="utf-8")
-    existing = set(text.splitlines())
-    new = [line for line in lines if line not in existing]
+    seen = {_identity(line) for line in text.splitlines()}
+    new = []
+    for line in lines:
+        if _identity(line) not in seen:
+            seen.add(_identity(line))
+            new.append(line)
     if not new:
         return 0
     with open(decisions_file, "a", encoding="utf-8") as f:

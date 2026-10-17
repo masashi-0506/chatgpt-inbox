@@ -165,6 +165,7 @@ class RunOnceTest(unittest.TestCase):
         self.assertEqual(r.unreadable, ["x.gdoc"])
         self.assertEqual(r.imported + r.malformed + r.waiting, [])
         self.assertEqual(sorted(p.name for p in self.drop.iterdir() if p.is_file()), [".x.md", "x.gdoc", "~$x.md"])
+        self.assertIn("読めない形 x.gdoc", self.paths.log.read_text(encoding="utf-8"))
 
     def test_missing_drop_folder(self):
         self.drop.rmdir()
@@ -188,7 +189,8 @@ class RunOnceTest(unittest.TestCase):
 
     def test_too_large_held(self):
         self.put("big.md", "あ" * 70000)
-        r = run_once(self.paths, NOW)
+        with mock.patch.object(Path, "read_bytes", side_effect=AssertionError("大きいファイルを全部読んだ")):
+            r = run_once(self.paths, NOW)
         self.assertEqual(r.held, [("big.md", "大きすぎる")])
         self.assertEqual(self.held(), ["big.md"])
 

@@ -74,6 +74,14 @@ def _move(path: Path, dest_dir: Path) -> Path:
     return target
 
 
+def _sha_of_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _write_log(paths: Paths, lines: list[str]) -> None:
     with open(paths.log, "a", encoding="utf-8") as f:
         f.write("".join(line + "\n" for line in lines))
@@ -112,12 +120,12 @@ class _Run:
         if self.now.timestamp() - st.st_mtime < WAIT_SECONDS:
             self.result.waiting.append(name)
             return
+        item_id = read_item_id(path)
+        if st.st_size > MAX_BYTES:        # 全部は読まずに、指紋だけ少しずつ計って要確認へ
+            self._hold(path, name, _sha_of_file(path), item_id, "大きすぎる")
+            return
         data = path.read_bytes()
         sha = hashlib.sha256(data).hexdigest()
-        item_id = read_item_id(path)
-        if st.st_size > MAX_BYTES:
-            self._hold(path, name, sha, item_id, "大きすぎる")
-            return
         prev = self.ledger.same(item_id, name, sha)
         if prev and prev.status != "要確認":
             self._done(path, name)            # もう取り込み済み。移すだけ
@@ -182,6 +190,7 @@ def run_once(paths: Paths, now: datetime.datetime) -> RunResult:
     lines = [f"{stamp} OK 取り込み{len(result.imported)} 決まったこと{result.decisions_added} "
              f"要確認{len(result.held)} 形が違う{len(result.malformed)} 二重{len(result.duplicates)} "
              f"待ち{len(result.waiting)} 読めない形{len(result.unreadable)} エラー{len(result.errors)}"]
+    lines += [f"{stamp} 読めない形 {n}" for n in result.unreadable]      # 毎日の報告のまとめに出すため
     lines += [f"{stamp} エラー {e}" for e in result.errors]
     _write_log(paths, lines)
     return result

@@ -73,10 +73,17 @@ def describe_since(state: Path, since: str) -> str:
         log = (state / LOG_NAME).read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         log = []
+    unreadable: list[str] = []
     for line in log:
-        stamp, _, rest = line[:16], line[16:17], line[17:]
-        if stamp > since and rest.startswith(("NG ", "エラー ")):
+        stamp, rest = line[:16], line[17:]
+        if stamp <= since:
+            continue
+        if rest.startswith(("NG ", "エラー ")):
             lines.append("エラー：" + rest.split(" ", 1)[1])
+        elif rest.startswith("読めない形 ") and rest.split(" ", 1)[1] not in unreadable:
+            unreadable.append(rest.split(" ", 1)[1])      # 12時・18時の両方に出るので、名前は1回だけ
+    if unreadable:
+        lines.append(f"中身が読めない形のファイル（.md で作り直してもらう）：{_names(unreadable)}")
     return "\n".join(lines) or "ありません"
 
 

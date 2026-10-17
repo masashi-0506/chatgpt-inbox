@@ -76,6 +76,15 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("old", out.stdout)
         self.assertNotIn("古いエラー", out.stdout)
 
+    def test_summary_unreadable(self):
+        (self.state / "import.log").write_text(
+            "2026-10-17 11:00 読めない形 old.gdoc\n2026-10-17 12:10 読めない形 x.gdoc\n"
+            "2026-10-17 18:10 読めない形 x.gdoc\n", encoding="utf-8")
+        out = self.cli("summary", "--since", "2026-10-17 12:00", "--state-dir", str(self.state))
+        self.assertIn("中身が読めない形のファイル（.md で作り直してもらう）：x.gdoc", out.stdout)
+        self.assertEqual(out.stdout.count("x.gdoc"), 1)
+        self.assertNotIn("old.gdoc", out.stdout)
+
     def test_summary_nothing(self):
         out = self.cli("summary", "--since", "2026-10-17 12:00", "--state-dir", str(self.state))
         self.assertEqual(out.stdout.strip(), "ありません")
