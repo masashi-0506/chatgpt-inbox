@@ -152,7 +152,7 @@ class _Run:
         added: list[str] = []
         if memo.ok:
             prior = self.ledger.decisions_of(item_id, name)
-            added = [d for d in memo.decisions if d not in prior]
+            added = list(dict.fromkeys(d for d in memo.decisions if d not in prior))   # 同じ決まりは1つに
             date = memo.date if memo.date and DATE.match(memo.date) else self.now.strftime("%Y-%m-%d")
             lines = [decision_line(d, date, memo.chat, memo.company, stem) for d in added]
             self.result.decisions_added += append_decisions(self.decisions_file, lines)

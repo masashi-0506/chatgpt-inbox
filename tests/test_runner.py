@@ -86,6 +86,13 @@ class RunOnceTest(unittest.TestCase):
         self.assertEqual((e.item_id, e.status, e.at), ("id1", "取り込んだ", "2026-10-17 12:00"))
         self.assertIn("OK 取り込み1 決まったこと2", self.paths.log.read_text(encoding="utf-8"))
 
+    def test_repeated_bullet_counted_once(self):
+        self.put("a.md", memo(decisions=("同じ決まり", "同じ決まり")))
+        r = run_once(self.paths, NOW)
+        self.assertEqual(r.decisions_added, 1)
+        self.assertEqual(len(self.added_lines()), 1)
+        self.assertEqual(Ledger(self.paths.ledger).entries()[0].decisions, ["同じ決まり"])
+
     def test_second_run_adds_nothing(self):
         self.put("a.md", memo(), item_id="id1")
         run_once(self.paths, NOW)

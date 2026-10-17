@@ -38,8 +38,14 @@ class Ledger:
         return out
 
     def add(self, entry: Entry) -> None:
+        line = json.dumps(asdict(entry), ensure_ascii=False) + "\n"
+        if self.path.exists() and self.path.stat().st_size > 0:
+            with open(self.path, "rb") as f:
+                f.seek(-1, 2)
+                if f.read(1) != b"\n":
+                    line = "\n" + line     # 前の行が途中で切れていても、この記録は別の行にする
         with open(self.path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(asdict(entry), ensure_ascii=False) + "\n")
+            f.write(line)
 
     @staticmethod
     def _same_source(e: Entry, item_id: str | None, name: str) -> bool:

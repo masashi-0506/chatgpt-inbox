@@ -62,6 +62,14 @@ class LedgerTest(unittest.TestCase):
     def test_missing_file_is_empty(self):
         self.assertEqual(self.ledger.entries(), [])
 
+    def test_cut_last_line_does_not_swallow_next(self):
+        # 最後の行が途中で切れていても（改行なし）、次に足す記録は読める
+        self.ledger.add(entry())
+        with open(self.path, "a", encoding="utf-8") as f:
+            f.write('{"item_id": "切れた')
+        self.ledger.add(entry(sha256="h2"))
+        self.assertEqual([e.sha256 for e in self.ledger.entries()], ["h1", "h2"])
+
     def test_broken_line_ignored(self):
         self.ledger.add(entry())
         with open(self.path, "a", encoding="utf-8") as f:
