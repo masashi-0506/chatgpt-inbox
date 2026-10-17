@@ -63,6 +63,7 @@ def _write_atomic(path: Path, text: str) -> None:
 def write_inbox_note(inbox_dir: Path, source_name: str, body: str, imported_at: str) -> str:
     """99_受信箱 にノートを作り、使ったノート名（拡張子なし）を返す。
     同じ名前で同じ中身があれば作り直さない。中身が違えば _2、_3 … を付ける。"""
+    body = body.replace("\r\n", "\n").replace("\r", "\n")   # 改行の形をそろえる（読み直すときと同じ形にする）
     base = note_stem(source_name)
     header = f"{HEADER_START}（取り込み：{imported_at}・元のファイル：{unicodedata.normalize('NFC', source_name)}）"
     n = 1
@@ -89,15 +90,16 @@ def marker(stem: str) -> str:
     return f"元のメモ：[[{stem}]]"
 
 
-def append_decisions(decisions_file: Path, lines: list[str], stem: str) -> int:
-    """03_決まったこと の最後に行を足し、足した行数を返す。そのメモの印がもうあれば何もしない。"""
-    if not lines:
-        return 0
+def append_decisions(decisions_file: Path, lines: list[str]) -> int:
+    """03_決まったこと の最後に行を足し、足した行数を返す。
+    同じ行がもうある行は足さない（途中で止まったあとにやり直しても、残りの行だけが足される）。"""
     text = decisions_file.read_text(encoding="utf-8")
-    if f"{marker(stem)}）" in text:
+    existing = set(text.splitlines())
+    new = [line for line in lines if line not in existing]
+    if not new:
         return 0
     with open(decisions_file, "a", encoding="utf-8") as f:
         if text and not text.endswith("\n"):
             f.write("\n")
-        f.write("".join(line + "\n" for line in lines))
-    return len(lines)
+        f.write("".join(line + "\n" for line in new))
+    return len(new)

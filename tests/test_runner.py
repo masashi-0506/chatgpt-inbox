@@ -131,13 +131,25 @@ class RunOnceTest(unittest.TestCase):
         self.assertEqual(len(self.added_lines()), 2)
         self.assertEqual(self.done(), ["a.md", "b.md"])
 
+    def test_duplicate_then_updated(self):
+        # 二重として飛ばしたメモ（b）が、あとで書き足された → 新しい決まりだけを足す
+        self.put("a.md", memo(), item_id="id1")
+        self.put("b.md", memo(), item_id="id2")
+        run_once(self.paths, NOW)
+        self.put("b.md", memo(decisions=("受け取りフォルダから取り込む", "12時と18時に取り込む", "報告にも載せる")),
+                 item_id="id2")
+        run_once(self.paths, NOW + datetime.timedelta(hours=6))
+        added = self.added_lines()
+        self.assertEqual(len(added), 3)
+        self.assertIn("報告にも載せる", added[2])
+
     def test_resume_after_crash(self):
         from inbox.vault import append_decisions, decision_line, write_inbox_note
         text = memo()
         self.put("a.md", text, item_id="id1")
         stem = write_inbox_note(self.vault / "99_受信箱", "a.md", text, "2026-10-17 06:00")
         append_decisions(self.decisions, [decision_line(d, "2026-10-17", "受け取りの相談", "個人", stem)
-                                          for d in ("受け取りフォルダから取り込む", "12時と18時に取り込む")], stem)
+                                          for d in ("受け取りフォルダから取り込む", "12時と18時に取り込む")])
         before_lines = self.added_lines()
         run_once(self.paths, NOW)
         self.assertEqual(self.notes(), ["ChatGPT_a.md"])

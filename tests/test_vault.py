@@ -47,6 +47,12 @@ class InboxNoteTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.inbox.iterdir()), ["ChatGPT_x.md"])
         self.assertIn("取り込み：2026-10-17 12:00", (self.inbox / "ChatGPT_x.md").read_text(encoding="utf-8"))
 
+    def test_crlf_same_content_reuses(self):
+        # Windows 式の改行（CRLF）のメモでも、同じ中身なら作り直さない
+        self.assertEqual(write_inbox_note(self.inbox, "x.md", "一\r\n二\r\n", "2026-10-17 12:00"), "ChatGPT_x")
+        self.assertEqual(write_inbox_note(self.inbox, "x.md", "一\r\n二\r\n", "2026-10-17 18:00"), "ChatGPT_x")
+        self.assertEqual(sorted(p.name for p in self.inbox.iterdir()), ["ChatGPT_x.md"])
+
     def test_different_content_gets_suffix(self):
         write_inbox_note(self.inbox, "x.md", "一\n", "2026-10-17 12:00")
         self.assertEqual(write_inbox_note(self.inbox, "x.md", "二\n", "2026-10-17 12:00"), "ChatGPT_x_2")
@@ -80,24 +86,31 @@ class AppendDecisionsTest(unittest.TestCase):
     def test_append_adds_newline_first(self):
         self.file.write_text("# 決まったこと\n- 前の行", encoding="utf-8")
         line = decision_line("A", "2026-10-17", None, None, "ChatGPT_x")
-        self.assertEqual(append_decisions(self.file, [line], "ChatGPT_x"), 1)
+        self.assertEqual(append_decisions(self.file, [line]), 1)
         self.assertEqual(self.file.read_text(encoding="utf-8"), f"# 決まったこと\n- 前の行\n{line}\n")
 
-    def test_append_skips_when_marker_present(self):
+    def test_append_skips_lines_already_present(self):
         line = decision_line("A", "2026-10-17", None, None, "ChatGPT_x")
         self.file.write_text(f"# 決まったこと\n{line}\n", encoding="utf-8")
         before = self.file.read_text(encoding="utf-8")
-        self.assertEqual(append_decisions(self.file, [decision_line("B", "2026-10-17", None, None, "ChatGPT_x")],
-                                          "ChatGPT_x"), 0)
+        self.assertEqual(append_decisions(self.file, [line]), 0)
         self.assertEqual(self.file.read_text(encoding="utf-8"), before)
+
+    def test_append_resumes_partial(self):
+        # 足している途中で止まり、1行目だけ書けていた → 残りの行だけを足す
+        a = decision_line("A", "2026-10-17", None, None, "ChatGPT_x")
+        b = decision_line("B", "2026-10-17", None, None, "ChatGPT_x")
+        self.file.write_text(f"# 決まったこと\n{a}\n", encoding="utf-8")
+        self.assertEqual(append_decisions(self.file, [a, b]), 1)
+        self.assertEqual(self.file.read_text(encoding="utf-8"), f"# 決まったこと\n{a}\n{b}\n")
 
     def test_marker_not_confused_by_brackets(self):
         self.file.write_text("# 決まったこと\n", encoding="utf-8")
         line = decision_line("[[別のノート]] と ChatGPT_y の話", "2026-10-17", None, None, "ChatGPT_x")
-        append_decisions(self.file, [line], "ChatGPT_x")
-        self.assertEqual(append_decisions(self.file, [line], "ChatGPT_x"), 0)
+        append_decisions(self.file, [line])
+        self.assertEqual(append_decisions(self.file, [line]), 0)
         other = decision_line("C", "2026-10-17", None, None, "ChatGPT_y")
-        self.assertEqual(append_decisions(self.file, [other], "ChatGPT_y"), 1)
+        self.assertEqual(append_decisions(self.file, [other]), 1)
 
 
 if __name__ == "__main__":

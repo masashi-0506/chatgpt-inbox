@@ -129,7 +129,9 @@ class _Run:
             return
         dup = self.ledger.by_sha(sha)
         if dup and dup.status in ("取り込んだ", "形が違う"):
+            # 元のメモの決まりを引き継ぐ（このメモがあとで書き足されたとき、同じ決まりを 03 に二度足さないため）
             self.ledger.add(Entry(item_id=item_id, name=name, sha256=sha, at=self.stamp, status="二重",
+                                  decisions=sorted(self.ledger.decisions_of(dup.item_id, dup.name)),
                                   reason=f"{dup.name} と同じ中身"))
             self.result.duplicates.append(name)
             self._done(path, name)
@@ -145,7 +147,7 @@ class _Run:
             added = [d for d in memo.decisions if d not in prior]
             date = memo.date if memo.date and DATE.match(memo.date) else self.now.strftime("%Y-%m-%d")
             lines = [decision_line(d, date, memo.chat, memo.company, stem) for d in added]
-            self.result.decisions_added += append_decisions(self.decisions_file, lines, stem)
+            self.result.decisions_added += append_decisions(self.decisions_file, lines)
             self.result.imported.append(stem)
         else:
             self.result.malformed.append(stem)
